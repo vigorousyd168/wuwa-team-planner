@@ -40,10 +40,10 @@ function defaultBossDefs() {
 function loadBosses(p) {
   const defs = Array.isArray(p.bossDefs) ? p.bossDefs : [];
   state.bossDefs = defaultBossDefs().map((d, i) => {
-    const b = defs[i] && typeof defs[i] === 'object' ? defs[i] : {};
+    const b = defs[i] && typeof defs[i] === 'object' ? defs[i] : d;
     const name = typeof b.name === 'string' ? b.name.trim().slice(0, 20) : '';
-    const resists = Array.isArray(b.resists) ? ELEM_ORDER.filter(e => b.resists.includes(e)) : [];
-    const team = typeof b.team === 'string' ? b.team.slice(0, 30) : '';
+    const resists = Array.isArray(b.resists) ? ELEM_ORDER.filter(e => b.resists.includes(e)) : d.resists;
+    const team = typeof b.team === 'string' ? b.team.slice(0, 30) : d.team;
     return { name: name || d.name, resists, team };
   });
   const rounds = (Array.isArray(p.rounds) ? p.rounds : []).filter(Array.isArray);
@@ -357,8 +357,10 @@ function renderSlot(ti, si, cid, counts) {
   const c = cid != null ? BY_ID.get(cid) : null;
   if (!c) return `<div class="slot" data-si="${si}"><div class="slot-plus">＋</div></div>`;
   const over = counts[c.id] > threshold(c);
+  const ic = ELEM_ICONS[(ELEM_MAP[c.element] || {}).key] || '';
   return `<div class="slot s-filled${over ? ' s-warn' : ''}" data-si="${si}"${over ? ' title="编入次数超出上限"' : ''}>
     <img src="${esc(c.img)}" alt="${esc(c.name)}">
+    ${ic ? `<img class="slot-elem" src="${esc(ic)}" alt="">` : ''}
     <div class="slot-name">${esc(c.name)}</div>
     <button class="slot-clear" data-ti="${ti}" data-si="${si}">✕</button>
   </div>`;
