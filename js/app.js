@@ -27,7 +27,7 @@ const DEFAULT_BOSSES = [
 let state = { teams: [], notes: [], scores: [], unavailableIds: [], doubleId: null,
               bossDefs: [], rounds: [], viewMode: 'normal' };
 let unavailSet = new Set();
-let dragId = null, dragFrom = null, dragTeam = null;
+let dragId = null, dragFrom = null, dragTeam = null, dragSlot = null;
 let selId = null;
 let searchQ = '', elemF = null;
 let activeTab = 'teams';
@@ -96,6 +96,12 @@ function place(ti, si, id) {
 }
 function clearSlot(ti, si) {
   state.teams[ti][si] = null; save(); renderAll();
+}
+function moveSlot(fromTi, fromSi, toTi, toSi) {
+  if (fromTi === toTi && fromSi === toSi) return;
+  const t = state.teams;
+  [t[fromTi][fromSi], t[toTi][toSi]] = [t[toTi][toSi], t[fromTi][fromSi]];
+  save(); renderAll();
 }
 function markUnavailable(id) {
   if (unavailSet.has(id)) return;
@@ -358,8 +364,8 @@ function renderSlot(ti, si, cid, counts) {
   if (!c) return `<div class="slot" data-si="${si}"><div class="slot-plus">＋</div></div>`;
   const over = counts[c.id] > threshold(c);
   const ic = ELEM_ICONS[(ELEM_MAP[c.element] || {}).key] || '';
-  return `<div class="slot s-filled${over ? ' s-warn' : ''}" data-si="${si}"${over ? ' title="编入次数超出上限"' : ''}>
-    <img src="${esc(c.img)}" alt="${esc(c.name)}">
+  return `<div class="slot s-filled${over ? ' s-warn' : ''}" data-si="${si}" data-id="${c.id}" draggable="true"${over ? ' title="编入次数超出上限"' : ''}>
+    <img src="${esc(c.img)}" alt="${esc(c.name)}" draggable="false">
     ${ic ? `<img class="slot-elem" src="${esc(ic)}" alt="">` : ''}
     <div class="slot-name">${esc(c.name)}</div>
     <button class="slot-clear" data-ti="${ti}" data-si="${si}">✕</button>
@@ -405,7 +411,7 @@ function renderTeams() {
       if (selId != null) place(parseInt(row.dataset.ti), parseInt(slot.dataset.si), selId);
     });
     slot.addEventListener('dragover', e => {
-      if (dragId != null && dragFrom === 'roster') {
+      if (dragId != null && (dragFrom === 'roster' || dragFrom === 'slot')) {
         e.preventDefault(); e.dataTransfer.dropEffect = 'move';
         slot.classList.add('s-over');
       }
@@ -415,9 +421,26 @@ function renderTeams() {
     });
     slot.addEventListener('drop', e => {
       e.preventDefault(); slot.classList.remove('s-over');
-      if (dragId != null && dragFrom === 'roster')
-        place(parseInt(row.dataset.ti), parseInt(slot.dataset.si), dragId);
+      const ti = parseInt(row.dataset.ti), si = parseInt(slot.dataset.si);
+      if (dragId != null && dragFrom === 'roster') place(ti, si, dragId);
+      else if (dragSlot) { const src = dragSlot; dragSlot = null; moveSlot(src.ti, src.si, ti, si); }
       dragId = null; dragFrom = null;
+    });
+  });
+  // Drag a filled slot out of its team: dropping on another slot moves/swaps it
+  // (handled in the slot drop above); dropping anywhere else removes it.
+  container.querySelectorAll('.slot.s-filled').forEach(slot => {
+    slot.addEventListener('dragstart', e => {
+      dragId = parseInt(slot.dataset.id); dragFrom = 'slot';
+      dragSlot = { ti: parseInt(slot.closest('.team-row').dataset.ti), si: parseInt(slot.dataset.si) };
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', String(dragId)); } catch(_) {}
+    });
+    slot.addEventListener('dragend', e => {
+      const src = dragSlot;
+      dragId = null; dragFrom = null; dragSlot = null;
+      // dropEffect is 'none' when the drag was cancelled (e.g. Esc)
+      if (src && e.dataTransfer.dropEffect !== 'none') clearSlot(src.ti, src.si);
     });
   });
   container.querySelectorAll('.slot-clear').forEach(btn => {
