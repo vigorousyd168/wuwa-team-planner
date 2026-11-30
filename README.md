@@ -2,6 +2,8 @@
 
 A local team-planning tool for Wuthering Waves (鸣潮编队小助手). Build and organize teams by drag-and-dropping characters from your owned roster.
 
+![Screenshot of the team planner in compare mode](screenshot.png)
+
 ## Features
 
 - **Character roster** — all characters with portraits, element icons, and star ratings
